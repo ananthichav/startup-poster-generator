@@ -1,0 +1,11 @@
+.env
+
+__pycache__/
+*.pyc
+
+outputs/
+data/generated_company.json
+data/raw_results.json
+data/verified_facts.json
+
+.DS_Store

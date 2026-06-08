@@ -1,0 +1,81 @@
+{
+  "company_name": "Perplexity AI",
+  "tagline": "AI-powered answer engine redefining how users discover information.",
+  "logo_url": "../static/images/perplexity-logo.png",
+
+  "website": "https://www.perplexity.ai",
+  "founded": "2022",
+  "headquarters": "San Francisco, California",
+  "industry": "Artificial Intelligence",
+  "employees": "500+",
+
+  "description": "Perplexity AI is an AI-native search and answer platform that combines conversational interfaces with real-time web retrieval to deliver cited, direct answers to user queries.",
+
+  "differentiator": "Unlike traditional search engines, Perplexity focuses on answer generation, source-backed responses, and conversational research workflows.",
+
+  "founders": [
+    {
+      "name": "Aravind Srinivas",
+      "role": "Co-Founder & CEO",
+      "image_url": "../static/images/aravind.png",
+      "linkedin": "https://linkedin.com/in/aravindsrinivas"
+    },
+    {
+      "name": "Denis Yarats",
+      "role": "Co-Founder",
+      "image_url": "../static/images/denis.png",
+      "linkedin": "https://linkedin.com"
+    },
+    {
+      "name": "Johnny Ho",
+      "role": "Co-Founder",
+      "image_url": "../static/images/johnny.png",
+      "linkedin": "https://linkedin.com"
+    },
+    {
+      "name": "Andy Konwinski",
+      "role": "Co-Founder",
+      "image_url": "../static/images/andy.png",
+      "linkedin": "https://linkedin.com"
+    }
+  ],
+
+  "funding": {
+    "total_funding": "$665M",
+    "latest_round": "Series D",
+    "latest_amount": "$500M"
+  },
+
+  "products_services": [
+    "AI Search",
+    "Deep Research",
+    "Enterprise Search"
+  ],
+
+  "timeline": [
+    {
+      "year": "2022",
+      "event": "Company Founded"
+    },
+    {
+      "year": "2023",
+      "event": "Rapid User Growth"
+    },
+    {
+      "year": "2024",
+      "event": "Major Funding Round"
+    }
+  ],
+
+  "key_insights": [
+    "Competes in the AI search and knowledge discovery market",
+    "Positions itself as an alternative to traditional search workflows",
+    "Strong investor interest signals confidence in AI-native search"
+  ],
+
+  "sources": [
+    "https://www.perplexity.ai",
+    "https://techcrunch.com",
+    "https://crunchbase.com"
+  ]
+}

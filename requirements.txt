@@ -1,0 +1,10 @@
+tavily-python
+google-genai
+python-dotenv
+jinja2
+requests
+pillow
+opencv-python
+numpy
+python-pptx
+playwright

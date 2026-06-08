@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{ company.company_name }}</title>
+    <link rel="stylesheet" href="../static/style.css">
+</head>
+<body>
+
+<div class="poster">
+
+    <header class="header">
+        <div class="logo-box">
+            {% if company.logo_url %}
+            <img
+                src="{{ company.logo_url }}"
+                alt="{{ company.company_name }}"
+                onerror="this.style.display='none'; this.parentElement.classList.add('logo-fallback');"
+            >
+            {% endif %}
+
+            <span class="logo-initials">
+                {{ company.company_name[:2] }}
+            </span>
+        </div>
+
+        <div class="company-info">
+            <h1>{{ company.company_name }}</h1>
+
+            {% if company.tagline %}
+            <p class="tagline">{{ company.tagline }}</p>
+            {% endif %}
+
+            <div class="meta">
+                {% if company.founded %}
+                <span><strong>Founded:</strong> {{ company.founded }}</span>
+                {% endif %}
+
+                {% if company.headquarters %}
+                <span><strong>HQ:</strong> {{ company.headquarters }}</span>
+                {% endif %}
+
+                {% if company.industry %}
+                <span><strong>Industry:</strong> {{ company.industry }}</span>
+                {% endif %}
+
+                {% if company.employees %}
+                <span><strong>Employees:</strong> {{ company.employees }}</span>
+                {% endif %}
+
+                {% if company.website %}
+                <span><strong>Website:</strong> {{ company.website }}</span>
+                {% endif %}
+            </div>
+        </div>
+    </header>
+
+    <main class="main-grid">
+
+        <section class="left-column">
+
+            {% if company.description %}
+            <div class="block">
+                <h2>Company Description</h2>
+                <p>{{ company.description }}</p>
+
+                {% if company.differentiator %}
+                <h3>Core Differentiator</h3>
+                <p>{{ company.differentiator }}</p>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {% if company.products_services %}
+            <div class="block">
+                <h2>Products & Services</h2>
+
+                {% for product in company.products_services[:6] %}
+                <p class="line-item">{{ product }}</p>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if company.key_insights %}
+            <div class="block">
+                <h2>Relevant Insights</h2>
+
+                {% for insight in company.key_insights[:3] %}
+                <p class="line-item">{{ insight }}</p>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+        </section>
+
+        <aside class="right-column">
+
+            {% if company.founders %}
+            <div class="block">
+                <h2>Key People</h2>
+
+                {% for founder in company.founders[:5] %}
+                <div class="person" data-initials="{{ founder.name[0] }}">
+
+                    {% if founder.image_url %}
+                    <img
+                        src="{{ founder.image_url }}"
+                        alt="{{ founder.name }}"
+                        onerror="this.style.display='none'; this.parentElement.classList.add('no-photo');"
+                    >
+                    {% else %}
+                    <span class="person-initial">{{ founder.name[0] }}</span>
+                    {% endif %}
+
+                    <div>
+                        <strong>{{ founder.name }}</strong>
+
+                        {% if founder.role %}
+                        <p>{{ founder.role }}</p>
+                        {% endif %}
+
+                        {% if founder.linkedin %}
+                        <a href="{{ founder.linkedin }}" target="_blank">LinkedIn</a>
+                        {% endif %}
+                    </div>
+
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            {% if company.funding.total_funding or company.funding.latest_round or company.funding.latest_amount %}
+            <div class="block funding">
+                <h2>Funding / Growth</h2>
+
+                {% if company.funding.total_funding %}
+                <div class="funding-number">{{ company.funding.total_funding }}</div>
+                {% endif %}
+
+                {% if company.funding.latest_round %}
+                <p><strong>Latest Round:</strong> {{ company.funding.latest_round }}</p>
+                {% endif %}
+
+                {% if company.funding.latest_amount %}
+                <p><strong>Latest Raise:</strong> {{ company.funding.latest_amount }}</p>
+                {% endif %}
+            </div>
+            {% endif %}
+
+            {% if company.timeline %}
+            <div class="block">
+                <h2>Timeline</h2>
+
+                {% for item in company.timeline[:4] %}
+                <div class="timeline-item">
+                    <span>{{ item.year }}</span>
+                    <p>{{ item.event }}</p>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+
+        </aside>
+
+    </main>
+
+    <footer class="sources">
+        <span>Sources Reviewed: {{ company.sources|length }}</span>
+        <span>Generated Automatically</span>
+    </footer>
+
+</div>
+
+</body>
+</html>
