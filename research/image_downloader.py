@@ -18,7 +18,6 @@ tavily = TavilyClient(api_key=os.getenv("TAVILY_API_KEY"))
 gemini = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
 
 GEMINI_MODEL = "gemini-3.5-flash"
-
 USE_GEMINI_IMAGE_RANKING = True
 
 BAD_IMAGE_DOMAINS = [
@@ -136,6 +135,8 @@ def fetch_official_logo_urls(company):
             "/images/logo.png",
             "/static/logo.svg",
             "/static/logo.png",
+            "/brand/logo.svg",
+            "/brand/logo.png",
         ]
 
         for path in common_paths:
@@ -251,7 +252,39 @@ def detect_faces(path):
         return []
 
 
-def heuristic_logo_score(path, image_url, company):
+def logo_needs_background(path):
+    if not path:
+        return False
+
+    if path.lower().endswith(".svg"):
+        return True
+
+    try:
+        with Image.open(path).convert("RGBA") as img:
+            alpha = img.getchannel("A")
+            rgb_img = img.convert("RGB")
+
+            visible_pixels = []
+
+            for rgb, a in zip(rgb_img.getdata(), alpha.getdata()):
+                if a > 30:
+                    visible_pixels.append(rgb)
+
+            if not visible_pixels:
+                return False
+
+            avg_brightness = sum(
+                (r + g + b) / 3
+                for r, g, b in visible_pixels
+            ) / len(visible_pixels)
+
+            return avg_brightness < 90
+
+    except Exception:
+        return False
+
+
+def logo_quality_score(path, image_url, company):
     company_key = compact(company["company_name"])
     url_key = compact(image_url)
     official_domain = company_domain(company)
@@ -260,7 +293,7 @@ def heuristic_logo_score(path, image_url, company):
     score = 0
 
     if is_svg(path):
-        score += 80
+        score += 90
     else:
         if not validate_raster(path, 80, 30):
             return -999
@@ -268,35 +301,38 @@ def heuristic_logo_score(path, image_url, company):
         width, height = image_dimensions(path)
         ratio = width / height if height else 0
 
-        if 0.5 <= ratio <= 8:
-            score += 40
-
         if width >= 150:
-            score += 15
+            score += 20
 
         if width >= 400:
-            score += 15
+            score += 20
+
+        if 0.7 <= ratio <= 8:
+            score += 30
+
+        if 1.4 <= ratio <= 7:
+            score += 25
+
+        try:
+            with Image.open(path).convert("RGBA") as img:
+                alpha = img.getchannel("A")
+                avg_alpha = sum(alpha.getdata()) / (img.width * img.height)
+                if avg_alpha < 245:
+                    score += 20
+        except Exception:
+            pass
 
     if official_domain and official_domain in image_domain:
-        score += 350
+        score += 150
 
     if company_key in url_key:
-        score += 250
+        score += 80
 
-    for word in company["company_name"].lower().split():
-        if len(word) > 2 and word in image_url.lower():
-            score += 40
+    if "logo" in url_key:
+        score += 60
 
-    wrong_words = ["corecivic", "sparkle"]
-    for wrong in wrong_words:
-        if wrong in url_key and wrong != company_key:
-            score -= 700
-
-    if official_domain and official_domain not in image_domain and company_key not in url_key:
-        score -= 500
-
-    if not official_domain and company_key not in url_key:
-        score -= 500
+    if "brand" in url_key:
+        score += 30
 
     return score
 
@@ -347,7 +383,70 @@ def create_preview_png(path):
         return None
 
 
-def gemini_pick_candidate(company_name, target, candidates, mode):
+def gemini_validate_logo(company_name, candidate):
+    if not USE_GEMINI_IMAGE_RANKING:
+        return False
+
+    preview = create_preview_png(candidate["path"])
+
+    if not preview:
+        return candidate["is_svg"]
+
+    prompt = f"""
+You are validating a startup logo.
+
+Company: {company_name}
+
+Determine whether this image is the standalone official logo, wordmark, icon, or brand mark for this exact company.
+
+Reject:
+- partnership graphics
+- co-branded images
+- images with more than one company's logo
+- investor graphics
+- announcement images
+- event banners
+- screenshots
+- marketing graphics
+- product photos
+- people or model photos
+- social media posts
+- news graphics
+- logos for similarly named but different companies
+- any image where another brand appears next to {company_name}
+
+Accept only if the image represents ONLY {company_name}'s own logo or brand asset.
+
+Answer with exactly one word:
+ACCEPT
+or
+REJECT
+"""
+
+    try:
+        response = gemini.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=[
+                prompt,
+                Image.open(preview)
+            ]
+        )
+
+        answer = response.text.strip().upper()
+        return "ACCEPT" in answer and "REJECT" not in answer
+
+    except Exception as error:
+        print(f"Gemini logo validation skipped: {error}")
+        return False
+
+    finally:
+        try:
+            os.remove(preview)
+        except Exception:
+            pass
+
+
+def gemini_pick_founder(company_name, target, candidates):
     if not USE_GEMINI_IMAGE_RANKING:
         return None
 
@@ -367,20 +466,7 @@ def gemini_pick_candidate(company_name, target, candidates, mode):
     if not usable:
         return None
 
-    if mode == "logo":
-        prompt = f"""
-You are selecting an official startup logo for a professional company poster.
-
-Company: {company_name}
-
-Choose ONLY if the image is clearly the official logo/brand mark for this exact company.
-Reject product photos, people/model/fashion photos, screenshots, banners, random website images, and logos for similarly named companies.
-If none are clearly correct, return 0.
-
-Return only one number from 0 to {len(usable)}.
-"""
-    else:
-        prompt = f"""
+    prompt = f"""
 You are selecting a founder headshot for a professional company poster.
 
 Company: {company_name}
@@ -419,7 +505,7 @@ Return only one number from 0 to {len(usable)}.
         return usable[choice - 1]["candidate"]
 
     except Exception as error:
-        print(f"Gemini image ranking skipped: {error}")
+        print(f"Gemini founder ranking skipped: {error}")
         return None
 
     finally:
@@ -430,23 +516,49 @@ Return only one number from 0 to {len(usable)}.
                 pass
 
 
-def collect_candidates(image_urls, mode, company):
+def collect_logo_candidates(image_urls, company):
     candidates = []
 
     for image_url in image_urls:
-        print(f"Trying image: {image_url}")
+        print(f"Trying logo image: {image_url}")
 
         temp_path = download_to_temp(image_url)
 
         if not temp_path:
             continue
 
-        if mode == "logo":
-            score = heuristic_logo_score(temp_path, image_url, company)
-        else:
-            score = heuristic_founder_score(temp_path)
+        score = logo_quality_score(temp_path, image_url, company)
 
-        print(f"Heuristic score: {score}")
+        print(f"Logo quality score: {score}")
+
+        if score > -999:
+            candidates.append({
+                "url": image_url,
+                "path": temp_path,
+                "score": score,
+                "is_svg": is_svg(temp_path)
+            })
+        else:
+            os.remove(temp_path)
+
+    candidates.sort(key=lambda item: item["score"], reverse=True)
+    return candidates
+
+
+def collect_founder_candidates(image_urls):
+    candidates = []
+
+    for image_url in image_urls:
+        print(f"Trying founder image: {image_url}")
+
+        temp_path = download_to_temp(image_url)
+
+        if not temp_path:
+            continue
+
+        score = heuristic_founder_score(temp_path)
+
+        print(f"Founder heuristic score: {score}")
 
         if score > -999:
             candidates.append({
@@ -497,7 +609,24 @@ def cleanup_candidates(candidates, keep=None):
             pass
 
 
-def choose_best_candidate(company_name, target, candidates, mode):
+def choose_logo_candidate(company, candidates):
+    if not candidates:
+        return None
+
+    accepted = []
+
+    for candidate in candidates[:10]:
+        if gemini_validate_logo(company["company_name"], candidate):
+            accepted.append(candidate)
+
+    if not accepted:
+        return None
+
+    accepted.sort(key=lambda item: item["score"], reverse=True)
+    return accepted[0]
+
+
+def choose_founder_candidate(company_name, founder_name, candidates):
     if not candidates:
         return None
 
@@ -505,27 +634,19 @@ def choose_best_candidate(company_name, target, candidates, mode):
 
     top = candidates[0]
 
-    if mode == "logo":
-        if top["score"] >= 250:
-            return top
-    else:
-        if top["score"] >= 120:
-            return top
+    if top["score"] >= 120:
+        return top
 
-    picked = gemini_pick_candidate(
+    picked = gemini_pick_founder(
         company_name=company_name,
-        target=target,
-        candidates=candidates,
-        mode=mode
+        target=founder_name,
+        candidates=candidates
     )
 
     if picked:
         return picked
 
-    if mode == "logo":
-        return top if top["score"] >= 180 else None
-
-    return top if top["score"] >= 80 else None
+    return top if top["score"] >= 90 else None
 
 
 def update_company_logo(company):
@@ -556,25 +677,29 @@ def update_company_logo(company):
         image_urls.extend(search_image_urls(query))
 
     seen = set()
-    image_urls = [url for url in image_urls if not (url in seen or seen.add(url))]
+    image_urls = [
+        url for url in image_urls
+        if not (url in seen or seen.add(url))
+    ]
 
-    candidates = collect_candidates(image_urls, "logo", company)
+    candidates = collect_logo_candidates(image_urls, company)
 
-    picked = choose_best_candidate(
-        company_name=company_name,
-        target=company_name,
-        candidates=candidates,
-        mode="logo"
-    )
+    picked = choose_logo_candidate(company, candidates)
 
     if not picked:
         company["logo_url"] = ""
+        company["logo_requires_background"] = False
         cleanup_candidates(candidates)
-        print("No confident logo found. Using initials fallback.")
+        print("No validated standalone logo found. Using initials fallback.")
         return company
 
-    output_path = save_candidate(picked, f"static/images/{slug}-logo")
+    output_path = save_candidate(
+        picked,
+        f"static/images/{slug}-logo"
+    )
+
     company["logo_url"] = "../" + output_path
+    company["logo_requires_background"] = logo_needs_background(output_path)
 
     cleanup_candidates(candidates, keep=picked)
 
@@ -584,6 +709,8 @@ def update_company_logo(company):
         pass
 
     print(f"Logo saved: {output_path}")
+    print(f"Logo requires background: {company['logo_requires_background']}")
+
     return company
 
 
@@ -612,15 +739,17 @@ def update_founder_photos(company):
             image_urls.extend(search_image_urls(query))
 
         seen = set()
-        image_urls = [url for url in image_urls if not (url in seen or seen.add(url))]
+        image_urls = [
+            url for url in image_urls
+            if not (url in seen or seen.add(url))
+        ]
 
-        candidates = collect_candidates(image_urls, "founder", company)
+        candidates = collect_founder_candidates(image_urls)
 
-        picked = choose_best_candidate(
+        picked = choose_founder_candidate(
             company_name=company["company_name"],
-            target=founder_name,
-            candidates=candidates,
-            mode="founder"
+            founder_name=founder_name,
+            candidates=candidates
         )
 
         if not picked:
@@ -630,7 +759,11 @@ def update_founder_photos(company):
             updated.append(founder)
             continue
 
-        output_path = save_candidate(picked, f"static/images/{slug}")
+        output_path = save_candidate(
+            picked,
+            f"static/images/{slug}"
+        )
+
         founder["image_url"] = "../" + output_path
 
         cleanup_candidates(candidates, keep=picked)

@@ -9,7 +9,8 @@
 <div class="poster">
 
     <header class="header">
-        <div class="logo-box">
+
+        <div class="logo-box {% if company.logo_requires_background %}logo-card{% endif %}">
             {% if company.logo_url %}
             <img
                 src="{{ company.logo_url }}"
@@ -52,6 +53,7 @@
                 {% endif %}
             </div>
         </div>
+
     </header>
 
     <main class="main-grid">
@@ -116,10 +118,6 @@
 
                         {% if founder.role %}
                         <p>{{ founder.role }}</p>
-                        {% endif %}
-
-                        {% if founder.linkedin %}
-                        <a href="{{ founder.linkedin }}" target="_blank">LinkedIn</a>
                         {% endif %}
                     </div>
 

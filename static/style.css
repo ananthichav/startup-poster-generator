@@ -40,7 +40,6 @@ body {
     align-items: center;
     justify-content: center;
 
-    background: transparent;
     overflow: hidden;
 }
 
@@ -53,6 +52,16 @@ body {
 
     object-fit: contain;
 }
+
+/* Only applied for dark logos */
+
+.logo-card {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 10px;
+}
+
+/* Initials fallback */
 
 .logo-initials {
     display: flex;
@@ -106,7 +115,6 @@ body {
     display: flex;
     flex-wrap: wrap;
     gap: 10px 18px;
-
     font-size: 11px;
     line-height: 1.3;
 }
